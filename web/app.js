@@ -476,7 +476,9 @@ function renderSide() {
   const week = S.schedule.filter((s) => s.sub_end >= t && s.sub_start <= e).sort((a, b) => a.sub_start.localeCompare(b.sub_start));
   $("#weekSubs").innerHTML = week.map((s) => {
     const mine = myRecordFor(s);
-    return `<li data-sch="${s.no}"><span class="dd sub">${md(s.sub_start)}</span><span class="t"><b>${mine ? "★ " : ""}${esc(s.name)}</b><span>${esc(s.brokers || "")} · ${s.offer_price ? won(s.offer_price) + "원" : esc(s.price_band || "")}</span></span></li>`;
+    // 청약 기간 전체 표시: 시작일 위, ~마감일 아래
+    const range = s.sub_end && s.sub_end !== s.sub_start ? `${md(s.sub_start)}<br>~${md(s.sub_end)}` : md(s.sub_start);
+    return `<li data-sch="${s.no}"><span class="dd sub rng">${range}</span><span class="t"><b>${mine ? "★ " : ""}${esc(s.name)}</b><span>${esc(s.brokers || "")} · ${s.offer_price ? won(s.offer_price) + "원" : esc(s.price_band || "")}</span></span></li>`;
   }).join("") || `<li class="none">이번 주 청약 일정이 없어요.</li>`;
 }
 
