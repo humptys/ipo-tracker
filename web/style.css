@@ -417,3 +417,14 @@ input.tiny { width: 48px; border: 1px solid var(--border); border-radius: 6px; p
 .h1-sub { font-weight: 600; }
 @media (max-width: 480px) { .brand h1 { line-height: 1.1; } .h1-sub { display: block; font-size: 11px; font-weight: 500; color: var(--muted); } }
 @media (max-width: 400px) { .top-actions { gap: 5px; } .brand { gap: 7px; } #btnAdd { padding-left: 10px; padding-right: 10px; } }
+
+/* IPOT지수 */
+.ipot { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: 1px; white-space: nowrap; }
+.ipot.good { background: color-mix(in srgb, #16a34a 18%, transparent); color: #15803d; }
+.ipot.mid { background: color-mix(in srgb, #d97706 18%, transparent); color: #b45309; }
+.ipot.bad { background: color-mix(in srgb, #dc2626 16%, transparent); color: #b91c1c; }
+:root[data-theme="dark"] .ipot.good { color: #4ade80; } :root[data-theme="dark"] .ipot.mid { color: #fbbf24; } :root[data-theme="dark"] .ipot.bad { color: #f87171; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ipot.good { color: #4ade80; } :root:not([data-theme="light"]) .ipot.mid { color: #fbbf24; } :root:not([data-theme="light"]) .ipot.bad { color: #f87171; } }
+.ipot-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.ipot-field output { min-height: 34px; display: flex; align-items: center; }
+.ipot-field output .ipot { margin-left: 0; font-size: 13px; line-height: 24px; padding: 0 10px; }

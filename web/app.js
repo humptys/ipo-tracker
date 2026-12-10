@@ -478,7 +478,7 @@ function renderSide() {
     const mine = myRecordFor(s);
     // 청약 기간 전체 표시: 시작일 위, ~마감일 아래
     const range = s.sub_end && s.sub_end !== s.sub_start ? `${md(s.sub_start)}<br>~${md(s.sub_end)}` : md(s.sub_start);
-    return `<li data-sch="${s.no}"><span class="dd sub rng">${range}</span><span class="t"><b>${mine ? "★ " : ""}${esc(s.name)}</b><span>${esc(s.brokers || "")} · ${s.offer_price ? won(s.offer_price) + "원" : esc(s.price_band || "")}</span></span></li>`;
+    return `<li data-sch="${s.no}"><span class="dd sub rng">${range}</span><span class="t"><b>${mine ? "★ " : ""}${esc(s.name)}${ipotBadge(ipotOf(s))}</b><span>${esc(s.brokers || "")} · ${s.offer_price ? won(s.offer_price) + "원" : esc(s.price_band || "")}</span></span></li>`;
   }).join("") || `<li class="none">이번 주 청약 일정이 없어요.</li>`;
 }
 
@@ -500,6 +500,7 @@ function openEvent(ref) {
       ${row("희망공모가", esc(s.price_band))}
       ${row("기관경쟁률", esc(s.inst_competition))}
       ${row("의무보유확약", lockupOf(s) != null ? lockupOf(s) + "%" : "")}
+      ${row("IPOT지수", ipotOf(s) != null ? ipotBadge(ipotOf(s)) + ' <small class="muted">높을수록 좋음</small>' : "")}
       ${row("청약경쟁률", esc(s.competition))}
       ${row("공모금액", s.offer_amount ? won(s.offer_amount * 1e6) + "원" : "")}
       ${row("청약한도", s.sub_limit ? esc(s.sub_limit) + "주" : "")}
@@ -803,6 +804,12 @@ function loanOutHTML(s, c) {
 }
 
 /* ---------- 배정 합계 = 균등 + 비례 (둘 다 비어 있으면 합계를 직접 입력 가능) ---------- */
+/** 기록 편집: 기관경쟁률·확약·공모금액으로 IPOT지수 표시 */
+function syncIpot() {
+  const f = $("#formRec");
+  const v = ipotOf({ inst_competition: f.inst_competition.value, lockup_pct: toNum(f.lockup_pct.value), offer_amount: (toNum(f.offer_amount.value) || 0) / UNIT_MULT.offer_amount });
+  $("#ipotOut").innerHTML = v == null ? `<span class="muted small">경쟁률·확약·공모금액 필요</span>` : ipotBadge(v);
+}
 function syncAlloc() {
   const f = $("#formRec");
   const eq = f.alloc_equal.value.trim(), pr = f.alloc_prop.value.trim();
@@ -833,6 +840,7 @@ function openNewRecord(prefill = {}) {
   syncDeposit(true);
   syncFee(true);
   syncAlloc();
+  syncIpot();
   syncLoan();
   if (!$("#dlgRec").open) $("#dlgRec").showModal();
   (prefill.name ? f.broker : f.name).focus();
@@ -852,6 +860,7 @@ function openRecord(id) {
   syncDeposit(true);
   syncFee(true);
   syncAlloc();
+  syncIpot();
   syncLoan();
   $("#recTitle").textContent = r.name;
   const [label, c] = status(r);
@@ -951,6 +960,7 @@ function buildIcs(events) {
       s.offer_price && `공모가: ${won(s.offer_price)}원`,
       s.inst_competition && `기관경쟁률: ${s.inst_competition}`,
       lockupOf(s) != null && `의무보유확약: ${lockupOf(s)}%`,
+      ipotOf(s) != null && `IPOT지수: ${ipotOf(s)} (0~100, 높을수록 좋음)`,
       e.kind === "refund" && "환불일 — 배정 수량을 기록하세요",
       rec && rec.allocated_qty > 0 && e.kind === "list" && `배정: ${won(rec.allocated_qty)}주`,
       location.origin + location.pathname,
@@ -1131,6 +1141,20 @@ const lockupOf = (r) => {
   if (r.lockup_pct == null || r.lockup_pct === "" || !isFinite(+r.lockup_pct)) return null;
   return +r.lockup_pct === 0 && !parseRatio(r.inst_competition) ? null : +r.lockup_pct;
 };
+/**
+ * IPOT지수 (0~100, 높을수록 좋음) — 공모금액이 기관 수요·확약으로 얼마나 받쳐지는지.
+ * 부담 = 공모금액(억원) ÷ (기관경쟁률 × (확약% + 1))
+ * IPOT = 100 − 30 × log10(부담 × 1000)  → 0~100으로 자름
+ * 확약 +1은 확약 0%에서 값이 무한대로 튀지 않게 하는 보정.
+ */
+function ipotOf(r) {
+  const inst = parseRatio(r.inst_competition), lock = lockupOf(r), amt = +r.offer_amount;
+  if (!(inst > 0) || lock == null || !(amt > 0)) return null;
+  const burden = amt / 100 / (inst * (lock + 1));
+  return Math.max(0, Math.min(100, Math.round(100 - 30 * Math.log10(burden * 1000))));
+}
+const ipotGrade = (v) => (v >= 70 ? "good" : v >= 50 ? "mid" : "bad");
+const ipotBadge = (v) => (v == null ? "" : `<span class="ipot ${ipotGrade(v)}" title="IPOT지수 (0~100, 높을수록 좋음)">IPOT ${v}</span>`);
 const SCATTERS = {
   entry: {
     ids: ["#entryChart", "#entryTable", "#entryCorr"],
@@ -1139,6 +1163,14 @@ const SCATTERS = {
     axis: "진입가능척도 (← 높음 · 낮을수록 좋음 →)",
     empty: (n, who) => `${who} 중 진입가능척도가 기록된 게 ${n}건이에요. 2건 이상이면 그래프가 나와요.<br><small>청약 메시지의 '*진입가능척도'가 자동으로 기록되고, 기록 편집에서 직접 넣을 수도 있어요.</small>`,
     lowerBetter: true, log: false, fmt: (v) => String(Math.round(v)),
+  },
+  ipot: {
+    ids: ["#ipotChart", "#ipotTable", "#ipotCorr"],
+    get: ipotOf,
+    label: "IPOT지수", short: "IPOT", ka: "IPOT지수가", wa: "IPOT지수와",
+    axis: "IPOT지수 (0~100, 오른쪽일수록 좋음 →)",
+    empty: (n, who) => `${who} 중 IPOT지수를 계산할 수 있는 게 ${n}건이에요. 2건 이상이면 그래프가 나와요.<br><small>기관경쟁률·의무보유확약·공모금액이 모두 있으면 자동으로 계산돼요 (수요예측 뒤).</small>`,
+    lowerBetter: false, log: false, fmt: (v) => String(Math.round(v)),
   },
   inst: {
     ids: ["#instChart", "#instTable", "#instCorr"],
@@ -1173,6 +1205,7 @@ function renderEntry(inYear) {
   const basis = RET_BASIS[S.retBasis] || RET_BASIS.sell;
   $("#retBasis").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.b === (S.retBasis || "sell")));
   renderScatter(inYear, SCATTERS.entry, basis);
+  renderScatter(inYear, SCATTERS.ipot, basis);
   renderScatter(inYear, SCATTERS.inst, basis);
   renderScatter(inYear, SCATTERS.lockup, basis);
 }
@@ -1264,7 +1297,7 @@ function initScatterSlider() {
     seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
     [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
     $("#scatterTitle").textContent = slides[i].dataset.title;
-    ls.set("stat:scatter", i);
+    ls.set("stat:scatter4", i);
   };
   // 버튼·복원으로 옮길 때는 스크롤 도중 위치로 표시가 바뀌지 않게 잠깐 잠금
   let lockUntil = 0;
@@ -1291,7 +1324,7 @@ function initScatterSlider() {
     S.retBasis = b.dataset.b; ls.set("stat:basis", S.retBasis);
     renderStats();
   });
-  const saved = +ls.get("stat:scatter", 0) || 0;
+  const saved = +ls.get("stat:scatter4", 0) || 0;
   mark(Math.min(saved, slides.length - 1));
 }
 
@@ -1563,6 +1596,7 @@ function bind() {
   $("#formRec").name.addEventListener("change", () => { autofillFromName(); syncDeposit(false); });
   for (const n of ["applied_qty", "offer_price"]) $("#formRec")[n].addEventListener("input", () => syncDeposit(false));
   for (const n of ["alloc_equal", "alloc_prop"]) $("#formRec")[n].addEventListener("input", syncAlloc);
+  for (const n of ["inst_competition", "lockup_pct", "offer_amount"]) $("#formRec")[n].addEventListener("input", syncIpot);
   $("#formRec").allocated_qty.addEventListener("input", () => syncFee(false));
   for (const ev of ["input", "change"]) $("#formRec").broker.addEventListener(ev, () => syncFee(false));
   $("#formRec").sub_fee.addEventListener("input", (e) => {
