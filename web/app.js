@@ -710,7 +710,8 @@ function syncLoan() {
 }
 
 /* ============================================================ 마통 계산 탭 */
-const parseRatio = (s) => { const m = String(s || "").replace(/,/g, "").match(/([\d.]+)\s*:\s*1/); return m ? +m[1] : null; };
+// "123.45:1" 또는 38처럼 ":1" 없이 "65.52"만 적힌 값도 읽음
+const parseRatio = (s) => { const m = String(s || "").replace(/,/g, "").match(/^\s*([\d.]+)\s*(?::\s*1)?\s*$/) || String(s || "").replace(/,/g, "").match(/([\d.]+)\s*:\s*1/); return m && +m[1] > 0 ? +m[1] : null; };
 /** 청약 진행 중이거나 예정인 종목만 (마감일이 오늘 이후) */
 function loanPlanStocks() {
   const t = todayISO();

@@ -145,7 +145,8 @@ def parse_detail(h):
         price_band=rx(r"희망공모가액 ([\d,]+ ~ [\d,]+) 원"),
         competition=rx(r"청약경쟁률 ([\d.,]+:1)"),
         prop_competition=rx(r"청약경쟁률 [\d.,]+:1 \(비례 ([\d.,]+:1)\)"),
-        inst_competition=rx(r"기관경쟁률 ([\d.,]+:1)"),
+        # 38은 보통 "123.45:1"이지만 ":1" 없이 "65.52"로만 적기도 함 -> 둘 다 "N:1"로 맞춤
+        inst_competition=(lambda v: v and re.sub(r":1$", "", re.sub(r"\s", "", v)) + ":1")(rx(r"기관경쟁률 ([\d.,]*\d(?: ?: ?1)?)")),
         lockup_pct=to_num(rx(r"의무보유확약 ([\d.]+) ?%")),
         offer_amount=to_num(rx(r"공모금액 ([\d,]+) \(백만원\)")),
         brokers=rx(r"주간사 (.+?) 주식수"),
